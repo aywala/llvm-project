@@ -8,6 +8,37 @@
 
 # OpenACC in Flang
 
+## Experimental execution on AMDGPU
+
+On Linux, build clang, mlir, flang and lld with the X86 and AMDGPU targets,
+plus the flang-rt and offload runtimes with BUILD_LIBACCTARGET enabled.
+Make ROCm and the HSA runtime available to the device compiler and loader.
+For a local build, place the directory containing libacctarget.so on the
+linker's search path if it is not in the toolchain's lib directory.
+
+```sh
+flang -fopenacc -fexperimental-openacc-exec --offload-arch=gfx90a test.f90 -o test
+ACC_NATIVE_TRACE=1 ./test
+```
+
+The experimental path supports synchronous combined parallel loops with
+constant integer(4) bounds and a positive unit step. Use explicit copyin
+and copyout clauses on distinct whole rank-one integer(4) arrays of known
+size. The device body supports element loads and stores, integer constants,
+the loop index, addition, subtraction, and multiplication. The implementation
+targets gfx90a, uses 256 threads per workgroup, and skips empty loops.
+A missing device or failed kernel launch terminates execution. There is
+no host fallback. The default -fopenacc behavior is unchanged.
+
+For separate compilation, pass the same three options at compile and link
+time. Each object contains its own OpenACC device image and entry table.
+Set FLANG_ACC_DUMP_DIR to a unique output directory per compilation to save
+rocdl.mlir, device.ll and device.hsaco. Inspect intermediate stages using
+fir-opt --acc-native-gpu on the HLFIR emitted by flang -fc1 -fopenacc
+-emit-hlfir. The MI210 regression script is located at
+`offload/test/acc/Inputs/verify-gfx90a.sh`. It accepts the toolchain bin
+directory and a results directory.
+
 
 ## Intentional deviation from the specification
 
