@@ -10,6 +10,9 @@
 
 ## Experimental execution on AMDGPU
 
+See [Building and testing Flang OpenACC on AMDGPU](OpenACC-AMDGPU.md)
+for the CMake configuration and MI210 regression tests.
+
 On Linux, build clang, mlir, flang and lld with the X86 and AMDGPU targets,
 plus the flang-rt and offload runtimes with BUILD_LIBACCTARGET enabled.
 Make ROCm and the HSA runtime available to the device compiler and loader.
