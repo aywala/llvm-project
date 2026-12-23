@@ -48,7 +48,9 @@ add_flang_library(FIROpenACCTransforms
   MLIRSCFToControlFlow
   MLIRReconcileUnrealizedCasts
   MLIRTransforms
+  MLIROpenACCToLLVM
   MLIRLLVMCommonConversion
+  MLIROpenACCAnalysis
   MLIRAnalysisBase
   MLIRArithDialect
   MLIRFuncDialect
