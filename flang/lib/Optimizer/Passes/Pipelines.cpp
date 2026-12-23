@@ -574,7 +574,8 @@ void createMLIRToLLVMPassPipeline(mlir::PassManager &pm,
                                   MLIRToLLVMPassPipelineConfig &config,
                                   llvm::StringRef inputFilename) {
   if (config.EnableOpenACC)
-    fir::acc::populateHLFIROpenACCPassPipeline(pm, config.OpenACCArch);
+    fir::acc::populateHLFIROpenACCPassPipeline(
+        pm, config.OpenACCArch, config.OpenACCTempPrefix);
 
   fir::EnableOpenMP enableOpenMP = fir::EnableOpenMP::None;
   if (config.EnableOpenMP)

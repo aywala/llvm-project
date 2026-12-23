@@ -1,5 +1,4 @@
-! Tests for the `-save-temps` flag. As `flang` does not implement `-fc1as` (i.e. a driver for the integrated assembler), we need to
-! use `-fno-integrated-as` here.
+! Test -save-temps with the external assembler.
 
 ! UNSUPPORTED: system-windows
 

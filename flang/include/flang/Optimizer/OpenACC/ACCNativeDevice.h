@@ -30,7 +30,8 @@ void registerNativeDevice(mlir::DialectRegistry &);
 /// Compile outlined GPU kernels together, preserving their original definitions
 /// for host-side launch lowering. Callers must remove them after resolving
 /// launches and before translating the host module.
-mlir::LogicalResult compileNativeDevice(mlir::ModuleOp, llvm::StringRef arch);
+mlir::LogicalResult compileNativeDevice(mlir::ModuleOp, llvm::StringRef arch,
+                                        llvm::StringRef tempPrefix);
 
 /// Convert the packaged device image on the MLIR module to a registered
 /// OpenACC binary descriptor in the translated host module.

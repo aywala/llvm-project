@@ -62,15 +62,8 @@ void buildDevicePipeline(OpPassManager &pm, StringRef arch) {
   pm.addNestedPass<gpu::GPUModuleOp>(createReconcileUnrealizedCastsPass());
 }
 
-LogicalResult dumpDevice(Operation &op, StringRef filename,
-                         llvm::function_ref<void(llvm::raw_ostream &)> write) {
-  const char *dir = std::getenv("FLANG_ACC_DUMP_DIR");
-  if (!dir || !*dir)
-    return success();
-  llvm::SmallString<128> path(dir);
-  if (auto ec = llvm::sys::fs::create_directories(path))
-    return op.emitError() << "cannot create " << path << ": " << ec.message();
-  llvm::sys::path::append(path, filename);
+LogicalResult writeDump(Operation &op, StringRef path,
+                        llvm::function_ref<void(llvm::raw_ostream &)> write) {
   std::error_code ec;
   llvm::raw_fd_ostream os(path, ec, llvm::sys::fs::OF_None);
   if (ec)
@@ -84,13 +77,29 @@ LogicalResult dumpDevice(Operation &op, StringRef filename,
   return success();
 }
 
+// Keep explicit debug dumps independent of the driver's per-input files.
+LogicalResult dumpDevice(Operation &op, StringRef prefix, StringRef filename,
+                         llvm::function_ref<void(llvm::raw_ostream &)> write) {
+  if (!prefix.empty() && failed(writeDump(op, (prefix + filename).str(), write)))
+    return failure();
+  const char *dir = std::getenv("FLANG_ACC_DUMP_DIR");
+  if (!dir || !*dir)
+    return success();
+  llvm::SmallString<128> path(dir);
+  if (auto ec = llvm::sys::fs::create_directories(path))
+    return op.emitError() << "cannot create " << path << ": " << ec.message();
+  llvm::sys::path::append(path, filename);
+  return writeDump(op, path, write);
+}
+
 /// Check the actual LLVM kernel ABI before serializing. The OpenACC host
 /// lowering currently packs one device address per whole-array argument.
 class Serializer final : public ROCDL::SerializeGPUModuleBase {
 public:
   Serializer(Operation &module, ROCDL::ROCDLTargetAttr target,
-             ArrayRef<std::pair<StringRef, unsigned>> entries)
-      : SerializeGPUModuleBase(module, target), entries(entries) {}
+             ArrayRef<std::pair<StringRef, unsigned>> entries, StringRef tempPrefix)
+      : SerializeGPUModuleBase(module, target), entries(entries),
+        tempPrefix(tempPrefix) {}
 
 private:
   FailureOr<SmallVector<char, 0>> moduleToObject(llvm::Module &m) override {
@@ -107,13 +116,14 @@ private:
     }
 
     if (failed(
-            dumpDevice(getOperation(), "device.ll",
+            dumpDevice(getOperation(), tempPrefix, "device.ll",
                        [&](llvm::raw_ostream &os) { m.print(os, nullptr); })))
       return failure();
     gpu::TargetOptions opts({}, {}, {}, {}, gpu::CompilationTarget::Binary);
     return moduleToObjectImpl(opts, m);
   }
   ArrayRef<std::pair<StringRef, unsigned>> entries;
+  StringRef tempPrefix;
 };
 } // namespace
 
@@ -128,7 +138,8 @@ void fir::acc::registerNativeDevice(DialectRegistry &registry) {
   pm.getDependentDialects(registry);
 }
 
-LogicalResult fir::acc::compileNativeDevice(ModuleOp host, StringRef arch) {
+LogicalResult fir::acc::compileNativeDevice(ModuleOp host, StringRef arch,
+                                             StringRef tempPrefix) {
   if (host.getOps<gpu::GPUModuleOp>().empty())
     return success();
 
@@ -156,22 +167,30 @@ LogicalResult fir::acc::compileNativeDevice(ModuleOp host, StringRef arch) {
   if (entries.empty())
     return host.emitError("missing OpenACC GPU kernel");
 
+  // Capture both the host launch sites and the isolated kernels before
+  // conversion replaces GPU operations with ROCDL and LLVM operations.
+  if (failed(dumpDevice(*host, tempPrefix, "gpu.mlir",
+                        [&](llvm::raw_ostream &os) { host.print(os); })) ||
+      failed(dumpDevice(*kernels, tempPrefix, "device-gpu.mlir",
+                        [&](llvm::raw_ostream &os) { device->print(os); })))
+    return failure();
+
   PassManager pm(host.getContext());
   buildDevicePipeline(pm, arch);
   if (failed(pm.run(*device)))
     return failure();
-  if (failed(dumpDevice(*kernels, "rocdl.mlir",
+  if (failed(dumpDevice(*kernels, tempPrefix, "rocdl.mlir",
                         [&](llvm::raw_ostream &os) { device->print(os); })))
     return failure();
 
   auto target = cast<ROCDL::ROCDLTargetAttr>(kernels.getTargetsAttr()[0]);
   Serializer::init();
-  Serializer serializer(*kernels, target, entries);
+  Serializer serializer(*kernels, target, entries, tempPrefix);
   auto binary = serializer.run();
   if (!binary)
     return kernels.emitError("failed to compile OpenACC device image");
   StringRef hsaco(binary->data(), binary->size());
-  if (failed(dumpDevice(*kernels, "device.hsaco",
+  if (failed(dumpDevice(*kernels, tempPrefix, "device.hsaco",
                         [&](llvm::raw_ostream &os) { os << hsaco; })))
     return failure();
 

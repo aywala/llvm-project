@@ -2007,8 +2007,9 @@ bool CompilerInvocation::createFromArgs(
   if (args.hasArg(clang::options::OPT_foffload_device))
     invoc.getLangOpts().OffloadDevice = 1;
 
-  if (args.hasArg(clang::options::OPT_fexperimental_openacc_exec) &&
-      args.hasArg(clang::options::OPT_fopenacc)) {
+  if (args.hasArg(clang::options::OPT_fopenacc) &&
+      args.hasArg(clang::options::OPT_fexperimental_openacc_exec,
+          clang::options::OPT_offload_arch_EQ)) {
     invoc.getLangOpts().ExperimentalOpenACCExec = 1;
     auto archs = args.getAllArgValues(clang::options::OPT_offload_arch_EQ);
     if (archs.size() > 1 || (!archs.empty() && archs.front() != "gfx90a")) {

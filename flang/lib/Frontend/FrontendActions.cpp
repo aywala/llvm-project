@@ -95,6 +95,20 @@ constexpr llvm::StringLiteral timingIdBackend =
   llvm::PassPluginLibraryInfo get##Ext##PluginInfo();
 #include "llvm/Support/Extension.def"
 
+static std::string getTempPrefix(const CompilerInvocation &ci,
+                                 llvm::StringRef inputFile) {
+  const llvm::StringRef compilerOutFile = ci.getFrontendOpts().outputFile;
+  const llvm::StringRef saveTempsDir = ci.getCodeGenOpts().SaveTempsDir.value();
+  auto dir = llvm::StringSwitch<llvm::StringRef>(saveTempsDir)
+                 .Case("cwd", "")
+                 .Case("obj", llvm::sys::path::parent_path(compilerOutFile))
+                 .Default(saveTempsDir);
+
+  llvm::SmallString<256> path(dir);
+  llvm::sys::path::append(path, llvm::sys::path::stem(inputFile) + "-");
+  return path.str().str();
+}
+
 /// Save the given \c mlirModule to a temporary .mlir file, in a location
 /// decided by the -save-temps flag. No files are produced if the flag is not
 /// specified.
@@ -105,19 +119,7 @@ static bool saveMLIRTempFile(const CompilerInvocation &ci,
   if (!ci.getCodeGenOpts().SaveTempsDir.has_value())
     return true;
 
-  const llvm::StringRef compilerOutFile = ci.getFrontendOpts().outputFile;
-  const llvm::StringRef saveTempsDir = ci.getCodeGenOpts().SaveTempsDir.value();
-  auto dir = llvm::StringSwitch<llvm::StringRef>(saveTempsDir)
-                 .Case("cwd", "")
-                 .Case("obj", llvm::sys::path::parent_path(compilerOutFile))
-                 .Default(saveTempsDir);
-
-  // Build path from the compiler output file name, triple, cpu and OpenMP
-  // information
-  llvm::SmallString<256> path(dir);
-  llvm::sys::path::append(path, llvm::sys::path::stem(inputFile) + "-" +
-                                    outputTag + ".mlir");
-
+  std::string path = getTempPrefix(ci, inputFile) + outputTag.str() + ".mlir";
   std::error_code ec;
   llvm::ToolOutputFile out(path, ec, llvm::sys::fs::OF_Text);
   if (ec)
@@ -794,6 +796,8 @@ void CodeGenAction::generateLLVMIR() {
 
   if (config.EnableOpenACC && invoc.getLangOpts().ExperimentalOpenACCExec) {
     config.OpenACCArch = invoc.getTargetOpts().openACCArch;
+    if (opts.SaveTempsDir)
+      config.OpenACCTempPrefix = getTempPrefix(invoc, getCurrentFile());
     if (config.OpenACCArch.empty()) {
       auto id = ci.getDiagnostics().getCustomDiagID(clang::DiagnosticsEngine::Error,
           "experimental OpenACC execution requires --offload-arch=gfx90a");
@@ -921,6 +925,26 @@ void CodeGenAction::generateLLVMIR() {
     for (llvm::Function &func : *llvmModule)
       if (func.isDeclaration() && !func.isIntrinsic())
         func.addFnAttr(llvm::Attribute::NonLazyBind);
+  }
+
+  if (!config.OpenACCTempPrefix.empty()) {
+    std::string path = config.OpenACCTempPrefix + "host.ll";
+    std::error_code ec;
+    llvm::ToolOutputFile out(path, ec, llvm::sys::fs::OF_Text);
+    if (!ec) {
+      llvmModule->print(out.os(), nullptr);
+      out.os().close();
+      ec = out.os().error();
+      out.os().clear_error();
+    }
+    if (ec) {
+      auto id = ci.getDiagnostics().getCustomDiagID(
+          clang::DiagnosticsEngine::Error, "cannot write '%0': %1");
+      ci.getDiagnostics().Report(id) << path << ec.message();
+      llvmModule.reset();
+      return;
+    }
+    out.keep();
   }
 }
 

@@ -36,7 +36,8 @@ std::unique_ptr<mlir::Pass> createACCUseDeviceCanonicalizerPass();
 
 /// Populate the OpenACC pass pipeline that runs at HLFIR level.
 void populateHLFIROpenACCPassPipeline(mlir::PassManager &pm,
-                                      llvm::StringRef arch = {});
+                                      llvm::StringRef arch = {},
+                                      llvm::StringRef tempPrefix = {});
 
 /// Lower supported combined parallel loops to outlined GPU kernels.
 void populateNativeGPU(mlir::PassManager &pm);

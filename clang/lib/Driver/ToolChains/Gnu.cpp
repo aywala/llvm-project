@@ -481,8 +481,8 @@ void tools::gnutools::Linker::ConstructJob(Compilation &C, const JobAction &JA,
       !Args.hasArg(options::OPT_nostdlib, options::OPT_nodefaultlibs)) {
     ToolChain.addFortranRuntimeLibraryPath(Args, CmdArgs);
     if (Args.hasArg(options::OPT_fopenacc) &&
-        Args.hasArg(options::OPT_fexperimental_openacc_exec)) {
-      Args.ClaimAllArgs(options::OPT_offload_arch_EQ);
+        Args.hasArg(options::OPT_fexperimental_openacc_exec,
+                    options::OPT_offload_arch_EQ)) {
       CmdArgs.push_back("-lacctarget");
       if (Args.hasFlag(options::OPT_frtlib_add_rpath,
                        options::OPT_fno_rtlib_add_rpath, true)) {

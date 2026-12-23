@@ -6,6 +6,21 @@
 ! RUN: %fcheck-generic --check-prefix=DEVICE < %t.dump/device.ll
 ! RUN: %fcheck-generic --check-prefix=HOST --implicit-check-not=__tgt_target --implicit-check-not=mgpuLaunchKernel < %t.ll
 
+! RUN: mkdir -p %t.temps
+! RUN: %flang -fopenacc --offload-arch=gfx90a --save-temps=obj -c %s -o %t.temps/out.o
+! RUN: %fcheck-generic --check-prefix=LAUNCH < %t.temps/native-rocdl-gpu.mlir
+! RUN: %fcheck-generic --check-prefix=GPU --implicit-check-not=gpu.launch_func < %t.temps/native-rocdl-device-gpu.mlir
+! RUN: %fcheck-generic --check-prefix=ROCDL < %t.temps/native-rocdl-rocdl.mlir
+! RUN: %fcheck-generic --check-prefix=DEVICE < %t.temps/native-rocdl-device.ll
+! RUN: %fcheck-generic --check-prefix=HOST < %t.temps/native-rocdl-host.ll
+! RUN: test -s %t.temps/native-rocdl-device.hsaco
+
+! LAUNCH-COUNT-2: gpu.launch_func
+! GPU: gpu.module @__acc_device
+! GPU: gpu.func @__acc_kernel_
+! GPU: gpu.thread_id x
+! GPU: gpu.func @__acc_kernel_
+! GPU: gpu.thread_id x
 ! ROCDL: gpu.module @__acc_device
 ! ROCDL-DAG: rocdl.workgroup.id.x
 ! ROCDL-DAG: rocdl.workitem.id.x

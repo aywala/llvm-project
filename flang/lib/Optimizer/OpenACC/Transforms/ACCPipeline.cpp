@@ -29,7 +29,8 @@ class NativeOffloadPass
 public:
   MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(NativeOffloadPass)
 
-  explicit NativeOffloadPass(llvm::StringRef arch) : arch(arch) {}
+  NativeOffloadPass(llvm::StringRef arch, llvm::StringRef tempPrefix)
+      : arch(arch), tempPrefix(tempPrefix) {}
   llvm::StringRef getArgument() const override { return "acc-native-offload"; }
 
   void getDependentDialects(mlir::DialectRegistry &registry) const override {
@@ -38,7 +39,7 @@ public:
 
   void runOnOperation() override {
     mlir::ModuleOp module = getOperation();
-    if (mlir::failed(compileNativeDevice(module, arch)))
+    if (mlir::failed(compileNativeDevice(module, arch, tempPrefix)))
       return signalPassFailure();
 
     // Retain the host HLFIR and convert only ACC operations. This avoids
@@ -68,17 +69,19 @@ public:
 
 private:
   std::string arch;
+  std::string tempPrefix;
 };
 } // namespace
 
 void populateHLFIROpenACCPassPipeline(mlir::PassManager &pm,
-                                      llvm::StringRef arch) {
+                                      llvm::StringRef arch,
+                                      llvm::StringRef tempPrefix) {
   ACCInitializeFIRAnalysesOptions opts;
   opts.addFIRAliasAnalysis = false;
   pm.addPass(createACCInitializeFIRAnalyses(opts));
   if (!arch.empty()) {
     populateNativeGPU(pm);
-    pm.addPass(std::make_unique<NativeOffloadPass>(arch));
+    pm.addPass(std::make_unique<NativeOffloadPass>(arch, tempPrefix));
   }
   // Diagnose every directive which the selected pipeline did not consume.
   pm.addPass(createACCEmitNYIFlang());

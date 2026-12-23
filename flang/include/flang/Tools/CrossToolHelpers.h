@@ -184,6 +184,7 @@ struct MLIRToLLVMPassPipelineConfig : public FlangEPCallBacks {
                                       ///< functions.
   bool NSWOnLoopVarInc = true; ///< Add nsw flag to loop variable increments.
   bool EnableOpenACC = false; ///< Enable OpenACC lowering.
+  std::string OpenACCTempPrefix; ///< Per-input prefix for -save-temps.
   std::string OpenACCArch; ///< Non-empty for native experimental execution.
   bool EnableOpenMP = false; ///< Enable OpenMP lowering.
   bool UseSampleProfile = false; ///< Enable sample based profiling

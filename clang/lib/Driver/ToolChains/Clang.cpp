@@ -9472,7 +9472,7 @@ void ClangAs::ConstructJob(Compilation &C, const JobAction &JA,
 
   claimNoWarnArgs(Args);
 
-  // Invoke ourselves in -cc1as mode.
+  // Invoke Clang in -cc1as mode.
   //
   // FIXME: Implement custom jobs for internal actions.
   CmdArgs.push_back("-cc1as");
@@ -9747,7 +9747,17 @@ void ClangAs::ConstructJob(Compilation &C, const JobAction &JA,
   assert(Input.isFilename() && "Invalid input.");
   CmdArgs.push_back(Input.getFilename());
 
-  const char *Exec = getToolChain().getDriver().getDriverProgramPath();
+  // Flang only implements -fc1. A separate assembly step (e.g. with
+  // -save-temps) needs the Clang executable from the toolchain.
+  if (D.IsFlangMode()) {
+    const char *Exec = Args.MakeArgString(getToolChain().GetProgramPath("clang"));
+    C.addCommand(std::make_unique<Command>(
+        JA, *this, ResponseFileSupport::AtFileUTF8(), Exec, CmdArgs, Inputs,
+        Output));
+    return;
+  }
+
+  const char *Exec = D.getDriverProgramPath();
   if (D.CC1Main && !D.CCGenDiagnostics) {
     // Invoke cc1as directly in this process.
     C.addCommand(std::make_unique<CC1Command>(

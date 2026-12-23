@@ -1,5 +1,5 @@
 ! Test the flag that enables experimental support for executing OpenACC
-! constructs. It is passed to the frontend, and it is off by default.
+! constructs. Without an offload architecture it requires explicit opt-in.
 
 ! RUN: %flang -### -fopenacc -fexperimental-openacc-exec %s 2>&1 \
 ! RUN:   | FileCheck %s --check-prefix=FLAG

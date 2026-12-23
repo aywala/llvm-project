@@ -92,7 +92,7 @@ inputs="$src/offload/test/acc/Inputs"
 out=$(mktemp -d)
 echo "Test results in $out"
 flang --version
-flang -fopenacc -fexperimental-openacc-exec --offload-arch=gfx90a \
+flang -fopenacc --offload-arch=gfx90a \
   "$inputs/parallel-gfx90a.f90" -o "$out/test"
 ACC_NATIVE_TRACE=1 "$out/test"
 llvm-objdump --offloading "$out/test"

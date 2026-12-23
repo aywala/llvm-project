@@ -20,7 +20,7 @@ For a local build, place the directory containing libacctarget.so on the
 linker's search path if it is not in the toolchain's lib directory.
 
 ```sh
-flang -fopenacc -fexperimental-openacc-exec --offload-arch=gfx90a test.f90 -o test
+flang -fopenacc --offload-arch=gfx90a test.f90 -o test
 ACC_NATIVE_TRACE=1 ./test
 ```
 
@@ -33,10 +33,28 @@ targets gfx90a, uses 256 threads per workgroup, and skips empty loops.
 A missing device or failed kernel launch terminates execution. There is
 no host fallback. The default -fopenacc behavior is unchanged.
 
-For separate compilation, pass the same three options at compile and link
+With `-fopenacc` and `--offload-arch=gfx90a`, Flang enables experimental
+execution automatically. The explicit `-fexperimental-openacc-exec` flag
+is still accepted.
+
+With `--save-temps`, compiling `test.f90` also saves these OpenACC files:
+
+| File | Contents |
+| --- | --- |
+| `test-gpu.mlir` | Host launches and outlined GPU kernels before conversion |
+| `test-device-gpu.mlir` | Isolated GPU module before GPU-to-ROCDL lowering |
+| `test-rocdl.mlir` | Lowered device module |
+| `test-host.ll` | Host LLVM IR with the embedded image and registration |
+| `test-device.ll` | AMDGPU kernel LLVM IR |
+| `test-device.hsaco` | Device code object |
+
+Use `--save-temps=obj` to place the files alongside the object file.
+
+For separate compilation, pass the same two options at compile and link
 time. Each object contains its own OpenACC device image and entry table.
-Set FLANG_ACC_DUMP_DIR to a unique output directory per compilation to save
-rocdl.mlir, device.ll and device.hsaco. Inspect intermediate stages using
+For separate debug dumps, set FLANG_ACC_DUMP_DIR to a unique directory per
+compilation to save gpu.mlir, device-gpu.mlir, rocdl.mlir, device.ll and
+device.hsaco without a source prefix. Inspect intermediate stages using
 fir-opt --acc-native-gpu on the HLFIR emitted by flang -fc1 -fopenacc
 -emit-hlfir. The MI210 regression script is located at
 `offload/test/acc/Inputs/verify-gfx90a.sh`. It accepts the toolchain bin
