@@ -10,6 +10,7 @@ add_library(acctarget SHARED
   DeviceManager.cpp
   QueueManager.cpp
   Interface.cpp
+  Kernel.cpp
   RuntimeState.cpp
 
   ${LIBOMPACCSUPPORT_SOURCES}

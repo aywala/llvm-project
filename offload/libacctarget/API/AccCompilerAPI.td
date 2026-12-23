@@ -14,3 +14,6 @@ def : AccExport<"__tgt_acc_rtl_init">;
 def : AccExport<"__tgt_acc_rtl_deinit">;
 def : AccExport<"__tgt_acc_register_lib">;
 def : AccExport<"__tgt_acc_unregister_lib">;
+def : AccExport<"__tgt_acc_data_begin">;
+def : AccExport<"__tgt_acc_kernel">;
+def : AccExport<"__tgt_acc_data_end">;
