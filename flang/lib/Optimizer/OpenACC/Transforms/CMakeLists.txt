@@ -6,6 +6,7 @@ add_flang_library(FIROpenACCTransforms
   ACCFIRToMemRef.cpp
   ACCInitializeFIRAnalyses.cpp
   ACCMapInfoPrep.cpp
+  ACCNativeGPU.cpp
   ACCOptimizeDataMapping.cpp
   ACCOptimizeFirstprivateMap.cpp
   ACCPipeline.cpp
@@ -31,6 +32,11 @@ add_flang_library(FIROpenACCTransforms
   MLIR_LIBS
   MLIRAnalysisBase
   MLIRArithDialect
+  MLIRFuncDialect
+  MLIRGPUDialect
+  MLIRGPUTransforms
+  MLIRLLVMDialect
+  MLIROpenACCTransforms
   MLIRIR
   MLIRMemRefDialect
   MLIRPass

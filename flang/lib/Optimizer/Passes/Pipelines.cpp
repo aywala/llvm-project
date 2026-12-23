@@ -626,6 +626,7 @@ void registerFlangPipelinePasses() {
   hlfir::registerHLFIRPasses();
   flangomp::registerFlangOpenMPPasses();
   fir::acc::registerFIROpenACCPasses();
+  fir::acc::registerNativeGPUPipeline();
 }
 
 } // namespace fir
