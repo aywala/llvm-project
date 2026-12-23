@@ -35,6 +35,9 @@ public:
   /// If given, the name of the target CPU to tune code for.
   std::string cpuToTuneFor;
 
+  /// Device architecture for experimental native OpenACC execution.
+  std::string openACCArch;
+
   /// If given, the name of the target ABI to use.
   std::string abi;
 

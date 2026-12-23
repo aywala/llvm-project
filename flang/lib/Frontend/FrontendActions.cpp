@@ -20,6 +20,7 @@
 #include "flang/Optimizer/Dialect/FIRAttr.h"
 #include "flang/Optimizer/Dialect/Support/FIRContext.h"
 #include "flang/Optimizer/Dialect/Support/KindMapping.h"
+#include "flang/Optimizer/OpenACC/ACCNativeDevice.h"
 #include "flang/Optimizer/Passes/Pipelines.h"
 #include "flang/Optimizer/Support/DataLayout.h"
 #include "flang/Optimizer/Support/InitFIR.h"
@@ -761,6 +762,8 @@ void CodeGenAction::generateLLVMIR() {
   mlir::DialectRegistry registry;
   fir::support::registerNonCodegenDialects(registry);
   fir::support::addFIRExtensions(registry);
+  if (invoc.getLangOpts().ExperimentalOpenACCExec)
+    fir::acc::registerNativeDevice(registry);
   mlirCtx->appendDialectRegistry(registry);
   fir::support::registerLLVMTranslation(*mlirCtx);
 
@@ -788,6 +791,16 @@ void CodeGenAction::generateLLVMIR() {
   if (ci.getInvocation().getFrontendOpts().features.IsEnabled(
           Fortran::common::LanguageFeature::OpenACC))
     config.EnableOpenACC = true;
+
+  if (config.EnableOpenACC && invoc.getLangOpts().ExperimentalOpenACCExec) {
+    config.OpenACCArch = invoc.getTargetOpts().openACCArch;
+    if (config.OpenACCArch.empty()) {
+      auto id = ci.getDiagnostics().getCustomDiagID(clang::DiagnosticsEngine::Error,
+          "experimental OpenACC execution requires --offload-arch=gfx90a");
+      ci.getDiagnostics().Report(id);
+      return;
+    }
+  }
 
   if (ci.getInvocation().getFrontendOpts().features.IsEnabled(
           Fortran::common::LanguageFeature::OpenMP))
@@ -817,6 +830,7 @@ void CodeGenAction::generateLLVMIR() {
     unsigned diagID = ci.getDiagnostics().getCustomDiagID(
         clang::DiagnosticsEngine::Error, "Lowering to LLVM IR failed");
     ci.getDiagnostics().Report(diagID);
+    return;
   }
   timingScopeMLIRPasses.stop();
 
@@ -848,6 +862,16 @@ void CodeGenAction::generateLLVMIR() {
   }
 
   // Set PIC/PIE level LLVM module flags.
+  if (!config.OpenACCArch.empty()) {
+    if (auto err = fir::acc::embedNativeImages(*mlirModule, *llvmModule)) {
+      auto id = ci.getDiagnostics().getCustomDiagID(clang::DiagnosticsEngine::Error,
+          "OpenACC image registration failed: %0");
+      ci.getDiagnostics().Report(id) << llvm::toString(std::move(err));
+      llvmModule.reset();
+      return;
+    }
+  }
+
   if (opts.PICLevel > 0) {
     llvmModule->setPICLevel(static_cast<llvm::PICLevel::Level>(opts.PICLevel));
     if (opts.IsPIE)

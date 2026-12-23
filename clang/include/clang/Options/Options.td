@@ -1278,7 +1278,7 @@ def offload_targets_EQ : CommaJoined<["--"], "offload-targets=">,
   HelpText<"Specify a list of target architectures to use for offloading.">;
 
 def offload_arch_EQ : CommaJoined<["--"], "offload-arch=">,
-  Visibility<[ClangOption, FlangOption]>,
+  Visibility<[ClangOption, FlangOption, FC1Option]>,
   HelpText<"Specify an offloading device architecture for CUDA, HIP, or OpenMP. (e.g. sm_35). "
            "If 'native' is used the compiler will detect locally installed architectures. "
            "For HIP offloading, the device architecture can be followed by target ID features "

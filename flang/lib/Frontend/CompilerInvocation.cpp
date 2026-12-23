@@ -2007,8 +2007,18 @@ bool CompilerInvocation::createFromArgs(
   if (args.hasArg(clang::options::OPT_foffload_device))
     invoc.getLangOpts().OffloadDevice = 1;
 
-  if (args.hasArg(clang::options::OPT_fexperimental_openacc_exec))
+  if (args.hasArg(clang::options::OPT_fexperimental_openacc_exec) &&
+      args.hasArg(clang::options::OPT_fopenacc)) {
     invoc.getLangOpts().ExperimentalOpenACCExec = 1;
+    auto archs = args.getAllArgValues(clang::options::OPT_offload_arch_EQ);
+    if (archs.size() > 1 || (!archs.empty() && archs.front() != "gfx90a")) {
+      diags.Report(clang::diag::err_drv_invalid_value)
+          << "--offload-arch" << llvm::join(archs, ",");
+      success = false;
+    } else if (!archs.empty()) {
+      invoc.getTargetOpts().openACCArch = archs.front();
+    }
+  }
 
   success &= parseLangOptionsArgs(invoc, args, diags);
 
