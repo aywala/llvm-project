@@ -37,7 +37,7 @@ static void initLocked(bool InitAllDevices) {
   if (InitRefCount++ == 0) {
     ODBG(ADT_Init) << "Init OpenACC runtime";
     assert(!PM && "PM is present");
-    PM = new PluginManager();
+    PM = new PluginManager(llvm::object::OffloadKind::OFK_OpenACC);
     PM->init();
     // Tear down before liboffload deinitializes the platforms at exit.
     if (PM->isLibOffloadInitialized()) {

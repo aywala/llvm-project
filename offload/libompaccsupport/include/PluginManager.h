@@ -49,7 +49,9 @@ struct PluginManager {
   /// Exclusive accessor type for the device container.
   using ExclusiveDevicesAccessorTy = Accessor<DeviceContainerTy>;
 
-  PluginManager() {}
+  explicit PluginManager(llvm::object::OffloadKind Consumer =
+                             llvm::object::OffloadKind::OFK_OpenMP)
+      : Consumer(Consumer) {}
 
   void init();
 
@@ -150,6 +152,8 @@ struct PluginManager {
   bool isLibOffloadInitialized() const { return LibOffloadInitialized; }
 
 private:
+  /// Select the compiler's kernel registration ABI for this runtime instance.
+  const llvm::object::OffloadKind Consumer;
   bool RTLsLoaded = false;
   // Whether init() called olInit, so deinit() must call olShutDown.
   bool LibOffloadInitialized = false;

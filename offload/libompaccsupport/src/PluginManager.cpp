@@ -443,6 +443,23 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
           TransTable->TargetsEntries[DeviceId];
       for (llvm::offloading::EntryTy &Entry :
            llvm::make_range(Img->EntriesBegin, Img->EntriesEnd)) {
+        if (Consumer == object::OffloadKind::OFK_OpenACC) {
+          // Retain the host table index even for entries of another kind.
+          // ACC kernels use the exact geometry and argument vector supplied
+          // by the compiler, without an OpenMP kernel environment.
+          auto &Target = DeviceEntries.emplace_back(Entry);
+          Target.Address = nullptr;
+          if (Entry.Kind != Consumer || Entry.Size || !Entry.Address)
+            continue;
+          auto Handle = Program.getKernelAddress(Entry.SymbolName);
+          if (!Handle) {
+            REPORT() << "Failed to load OpenACC kernel " << Entry.SymbolName
+                     << ": " << toString(Handle.takeError());
+            return OFFLOAD_FAIL;
+          }
+          Target.Address = *Handle;
+          continue;
+        }
         if (Entry.Kind != object::OffloadKind::OFK_OpenMP)
           continue;
 
@@ -554,6 +571,9 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
       TransTable->DeviceTables[DeviceId] = DeviceTable;
       __tgt_target_table *TargetTable = TransTable->TargetsTable[DeviceId] =
           &TransTable->DeviceTables[DeviceId];
+
+      if (Consumer == object::OffloadKind::OFK_OpenACC)
+        continue;
 
       MappingInfoTy::HDTTMapAccessorTy HDTTMap =
           Device.getMappingInfo().HostDataToTargetMap.getExclusiveAccessor();
