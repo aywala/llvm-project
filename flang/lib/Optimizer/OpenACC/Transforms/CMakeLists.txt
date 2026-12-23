@@ -6,6 +6,7 @@ add_flang_library(FIROpenACCTransforms
   ACCFIRToMemRef.cpp
   ACCInitializeFIRAnalyses.cpp
   ACCMapInfoPrep.cpp
+  ACCNativeDevice.cpp
   ACCNativeGPU.cpp
   ACCOptimizeDataMapping.cpp
   ACCOptimizeFirstprivateMap.cpp
@@ -15,6 +16,12 @@ add_flang_library(FIROpenACCTransforms
 
   DEPENDS
   FIROpenACCPassesIncGen
+
+  LINK_COMPONENTS
+  FrontendOffloading
+  Object
+  Core
+  Support
 
   LINK_LIBS
   CUFAttrs
@@ -30,6 +37,18 @@ add_flang_library(FIROpenACCTransforms
   HLFIRDialect
 
   MLIR_LIBS
+  MLIRGPUToLLVMIRTranslation
+  MLIRGPUROCDLTransforms
+  MLIRGPUToROCDLTransforms
+  MLIRROCDLTarget
+  MLIRROCDLToLLVMIRTranslation
+  MLIRArithToLLVM
+  MLIRControlFlowToLLVM
+  MLIRIndexToLLVM
+  MLIRSCFToControlFlow
+  MLIRReconcileUnrealizedCasts
+  MLIRTransforms
+  MLIRLLVMCommonConversion
   MLIRAnalysisBase
   MLIRArithDialect
   MLIRFuncDialect
